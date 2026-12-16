@@ -5,7 +5,7 @@ export function platformFromPath(pathname: string): PlatformId | null {
   if (path === '/spotify' || path === '/callback') {
     return 'spotify'
   }
-  if (path === '/youtube') {
+  if (path === '/youtube' || path === '/youtube/callback') {
     return 'youtube'
   }
   return null

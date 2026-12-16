@@ -17,6 +17,7 @@ describe('platform routes', () => {
   it('opens YouTube on its own path', () => {
     expect(platformFromPath('/youtube')).toBe('youtube')
     expect(platformFromPath('/youtube/')).toBe('youtube')
+    expect(platformFromPath('/youtube/callback')).toBe('youtube')
     expect(pathForPlatform('youtube')).toBe('/youtube')
     expect(pathForPlatform('spotify')).toBe('/spotify')
     expect(pathForPlatform(null)).toBe('/')

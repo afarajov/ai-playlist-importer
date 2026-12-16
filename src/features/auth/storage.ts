@@ -14,6 +14,8 @@ export type KeyValueStorage = {
 export const PKCE_STORAGE_KEY = 'spotify-playlist-importer.pkce'
 export const AUTH_SESSION_STORAGE_KEY = 'spotify-playlist-importer.auth-session'
 export const SONG_DRAFT_STORAGE_KEY = 'spotify-playlist-importer.song-draft'
+export const YOUTUBE_PKCE_STORAGE_KEY = 'youtube-playlist-importer.pkce'
+export const YOUTUBE_AUTH_SESSION_STORAGE_KEY = 'youtube-playlist-importer.auth-session'
 
 export function createMemoryStorage(): KeyValueStorage {
   const values = new Map<string, string>()

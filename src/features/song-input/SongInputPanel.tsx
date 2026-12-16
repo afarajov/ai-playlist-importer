@@ -18,6 +18,8 @@ import { readSongFile } from './read-song-file.ts'
 import { removeSongEntry, updateSongEntry } from './review.ts'
 import { SongInput } from './SongInput.tsx'
 import { SongReview } from './SongReview.tsx'
+import { useYouTubeSearch } from '../youtube/useYouTubeSearch.ts'
+import { YouTubeImportPanel } from '../youtube/YouTubeImportPanel.tsx'
 
 type PendingImport = {
   fileName: string
@@ -28,9 +30,10 @@ type PendingImport = {
 
 type SongInputPanelProps = {
   onWorkflowStage?: (stage: WorkflowStage) => void
+  library?: 'spotify' | 'youtube'
 }
 
-export function SongInputPanel({ onWorkflowStage }: SongInputPanelProps) {
+export function SongInputPanel({ onWorkflowStage, library = 'spotify' }: SongInputPanelProps) {
   const [storedDraft] = useState(() => readSongDraft())
   const [mode, setMode] = useState<InputMode>(storedDraft?.mode ?? 'manual')
   const [songText, setSongText] = useState(storedDraft?.text ?? '')
@@ -45,12 +48,13 @@ export function SongInputPanel({ onWorkflowStage }: SongInputPanelProps) {
   const [cleanupNote, setCleanupNote] = useState<string | null>(null)
   const [readingFile, setReadingFile] = useState(false)
   const [organizing, setOrganizing] = useState(false)
-  const [showImport, setShowImport] = useState(openImportScreenOnLoad)
+  const [showImport, setShowImport] = useState(() => library === 'spotify' && openImportScreenOnLoad())
   const [importSession, setImportSession] = useState(0)
   const fileRequest = useRef(0)
   const organizeRequest = useRef<AbortController | null>(null)
   const closeReview = useCallback(() => setReviewOpen(false), [])
   const matching = useSpotifyMatching(review)
+  const youtube = useYouTubeSearch()
 
   useEffect(() => {
     writeSongDraft({ mode, text: songText, review, reviewedText, prepared, fileName })
@@ -60,22 +64,26 @@ export function SongInputPanel({ onWorkflowStage }: SongInputPanelProps) {
     if (showImport) {
       return
     }
-    const searching = matching.progress?.active === true
-    const hasMatches = Object.values(matching.matches).some((match) => match.status !== 'idle')
+    const searching = library === 'youtube' ? youtube.progress?.active === true : matching.progress?.active === true
+    const hasMatches = library === 'youtube'
+      ? (review ?? []).some((entry) => Boolean(entry.youtubeVideoId))
+      : Object.values(matching.matches).some((match) => match.status !== 'idle')
     onWorkflowStage?.(searching || hasMatches ? 'review_matches' : 'add_songs')
-  }, [matching.matches, matching.progress, onWorkflowStage, showImport])
+  }, [library, matching.matches, matching.progress, onWorkflowStage, review, showImport, youtube.progress])
 
   const content = modeContent[mode]
   const stats = describeInputStats(songText)
   const textChanged = review !== null && songText !== reviewedText
   const canReview = !organizing && (songText.trim().length > 0 || (review !== null && !textChanged))
   const duplicateIds = duplicateEntryIds(review ?? [])
+  const youtubeReadyCount = (review ?? []).filter((entry) => entry.youtubeVideoId && !entry.issue && !duplicateIds.has(entry.id)).length
+  const place = library === 'youtube' ? 'YouTube' : 'Spotify'
   const reviewNote = organizing
-    ? 'Organizing the list. Spotify is not searched yet.'
+    ? `Organizing the list. ${place} is not searched yet.`
     : mode === 'ai'
       ? textChanged
         ? 'The text has changed. Review will organize it again.'
-        : 'Review sends this text to the organizer. Spotify is not searched yet.'
+        : `Review sends this text to the organizer. ${place} is not searched yet.`
       : textChanged
         ? 'The text has changed.'
         : 'Use Artist - Song Title, one song on each line.'
@@ -193,6 +201,28 @@ export function SongInputPanel({ onWorkflowStage }: SongInputPanelProps) {
     }
   }
 
+  function findOnYouTube() {
+    if (!review) {
+      return
+    }
+    const kept = withoutProblemEntries(review)
+    const removed = review.length - kept.length
+    if (removed > 0) {
+      setReview(kept)
+      if (review.every((entry) => entry.source !== 'csv')) {
+        const text = kept.map(reviewLine).join('\n')
+        setSongText(text)
+        setReviewedText(text)
+      }
+      setCleanupNote(removedLinesMessage(removed))
+    }
+    if (kept.length > 0) {
+      void youtube.search(kept, (songId, videoId) => {
+        setReview((current) => current?.map((entry) => entry.id === songId ? { ...entry, youtubeVideoId: videoId } : entry) ?? current)
+      })
+    }
+  }
+
   function openImport() {
     const saved = readImportJournal()
     if (!saved || saved.phase === 'completed' || saved.phase === 'partially_completed' || saved.phase === 'failed') {
@@ -246,7 +276,7 @@ export function SongInputPanel({ onWorkflowStage }: SongInputPanelProps) {
     applyImport(imported)
   }
 
-  if (showImport) {
+  if (showImport && library === 'spotify') {
     return (
       <ImportPanel
         key={importSession}
@@ -256,6 +286,10 @@ export function SongInputPanel({ onWorkflowStage }: SongInputPanelProps) {
         onWorkflowStage={onWorkflowStage}
       />
     )
+  }
+
+  if (showImport) {
+    return <YouTubeImportPanel entries={review ?? []} onBack={() => setShowImport(false)} />
   }
 
   return (
@@ -293,7 +327,7 @@ export function SongInputPanel({ onWorkflowStage }: SongInputPanelProps) {
         fileName={fileName}
         error={fileError}
         note={mode === 'ai'
-          ? '.txt, .csv, or .docx, up to 1 MB. The file text is organized before Spotify search.'
+          ? `.txt, .csv, or .docx, up to 1 MB. The file text is organized before ${place} search.`
           : '.txt, .csv, or .docx, up to 1 MB and 1,000 songs. Files stay on this device.'}
         pending={pendingImport}
         replacesTypedText={mode === 'ai' || pendingImport?.kind !== 'csv'}
@@ -326,11 +360,13 @@ export function SongInputPanel({ onWorkflowStage }: SongInputPanelProps) {
           entries={review}
           duplicateIds={duplicateIds}
           matches={matching.matches}
-          progress={matching.progress}
-          notice={matching.notice}
+          progress={library === 'youtube' ? youtube.progress : matching.progress}
+          notice={library === 'youtube' ? youtube.notice : matching.notice}
           cleanupNote={cleanupNote}
-          readyCount={matching.readyCount}
-          isAuthenticated={matching.isAuthenticated}
+          readyCount={library === 'youtube' ? youtubeReadyCount : matching.readyCount}
+          isAuthenticated={library === 'youtube' ? youtube.isAuthenticated : matching.isAuthenticated}
+          library={library}
+          videoTitles={youtube.titles}
           onClose={closeReview}
           onEdit={(id, artist, title) => {
             const previous = review.find((entry) => entry.id === id)
@@ -349,7 +385,7 @@ export function SongInputPanel({ onWorkflowStage }: SongInputPanelProps) {
             matching.invalidate(id)
             setPrepared(false)
           }}
-          onFind={findOnSpotify}
+          onFind={library === 'youtube' ? findOnYouTube : findOnSpotify}
           onChoosePlaylist={openImport}
           onCancelSearch={matching.cancel}
           onSelectMatch={matching.select}

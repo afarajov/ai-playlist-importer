@@ -6,6 +6,7 @@ import { HomeScreen } from '../components/layout/HomeScreen.tsx'
 import { YouTubeSection } from '../components/layout/YouTubeSection.tsx'
 import { WorkflowIndicator } from '../components/workflow/WorkflowIndicator.tsx'
 import { SpotifyAuthProvider } from '../features/auth/SpotifyAuthProvider.tsx'
+import { YouTubeAuthProvider } from '../features/auth/YouTubeAuthProvider.tsx'
 import { SongInputPanel } from '../features/song-input/SongInputPanel.tsx'
 import type { WorkflowStage } from '../shared/types/index.ts'
 import { pageColumnClass } from './layout.ts'
@@ -18,15 +19,17 @@ export function App() {
 
   return (
     <SpotifyAuthProvider>
-      <div className={`flex min-h-svh flex-col ${glowClass(platform)}`}>
-        <AppHeader platform={platform} onNavigate={navigate} />
-        <main className={`${platform ? pageColumnClass : homeColumnClass} flex-1 pt-8 pb-12 sm:pt-10`}>
-          {platform === null ? <HomeScreen onOpen={navigate} /> : null}
-          {platform === 'spotify' ? <SpotifyWorkspace /> : null}
-          {platform === 'youtube' ? <YouTubeSection /> : null}
-        </main>
-        <AppFooter />
-      </div>
+      <YouTubeAuthProvider>
+        <div className={`flex min-h-svh flex-col ${glowClass(platform)}`}>
+          <AppHeader platform={platform} onNavigate={navigate} />
+          <main className={`${platform ? pageColumnClass : homeColumnClass} flex-1 pt-8 pb-12 sm:pt-10`}>
+            {platform === null ? <HomeScreen onOpen={navigate} /> : null}
+            {platform === 'spotify' ? <SpotifyWorkspace /> : null}
+            {platform === 'youtube' ? <YouTubeWorkspace /> : null}
+          </main>
+          <AppFooter />
+        </div>
+      </YouTubeAuthProvider>
     </SpotifyAuthProvider>
   )
 }
@@ -39,6 +42,15 @@ function SpotifyWorkspace() {
       <HeroSection />
       <WorkflowIndicator currentStage={stage} />
       <SongInputPanel onWorkflowStage={setStage} />
+    </>
+  )
+}
+
+function YouTubeWorkspace() {
+  return (
+    <>
+      <YouTubeSection />
+      <SongInputPanel library="youtube" />
     </>
   )
 }

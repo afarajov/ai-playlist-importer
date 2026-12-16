@@ -1,4 +1,5 @@
 export type { AuthError, AuthErrorCode, AuthStatus, SpotifyAccount } from './auth.ts'
+export type { YouTubeAccount } from './youtube.ts'
 export type { ImportFailure, ImportSummary } from './import-result.ts'
 export type { ConfidenceLevel, ConfirmationState, ImportReadyTrack, MatchStatus, TrackCandidate, TrackMatch } from './matching.ts'
 export type { EditablePlaylist, PlaylistDestination, PlaylistEditability, PlaylistVisibility } from './playlist.ts'

@@ -1,6 +1,7 @@
 import type { PlatformId } from '../../app/platform.ts'
 import { pageColumnClass } from '../../app/layout.ts'
 import { SpotifyAccountControl } from '../../features/auth/SpotifyAccountControl.tsx'
+import { YouTubeAccountControl } from '../../features/auth/YouTubeAccountControl.tsx'
 
 type AppHeaderProps = {
   platform: PlatformId | null
@@ -15,14 +16,14 @@ const libraries: { id: PlatformId; label: string }[] = [
 export function AppHeader({ platform, onNavigate }: AppHeaderProps) {
   return (
     <header className="sticky top-0 z-20 border-b border-line/90 bg-ink/80 backdrop-blur-md">
-      {platform === 'spotify' ? (
-        <a
-          href="#song-list"
-          className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-4 focus:z-30 focus:rounded-full focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-accent-ink focus:outline-none"
-        >
-          Skip to song list
-        </a>
-      ) : null}
+        {platform === 'spotify' || platform === 'youtube' ? (
+          <a
+            href="#song-list"
+            className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-4 focus:z-30 focus:rounded-full focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-accent-ink focus:outline-none"
+          >
+            Skip to song list
+          </a>
+        ) : null}
       <div className={`${pageColumnClass} flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3`}>
         <div className="flex min-w-0 items-center gap-3">
           <button
@@ -53,9 +54,7 @@ export function AppHeader({ platform, onNavigate }: AppHeaderProps) {
           ) : null}
         </div>
         {platform === 'spotify' ? <SpotifyAccountControl /> : null}
-        {platform === 'youtube' ? (
-          <p className="text-sm text-muted">Not connected</p>
-        ) : null}
+        {platform === 'youtube' ? <YouTubeAccountControl /> : null}
       </div>
     </header>
   )

@@ -2,12 +2,15 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SpotifyAuthProvider } from '../auth/SpotifyAuthProvider.tsx'
+import { YouTubeAuthProvider } from '../auth/YouTubeAuthProvider.tsx'
 import { SongInputPanel } from './SongInputPanel.tsx'
 
 function renderPanel() {
   return render(
     <SpotifyAuthProvider>
-      <SongInputPanel />
+      <YouTubeAuthProvider>
+        <SongInputPanel />
+      </YouTubeAuthProvider>
     </SpotifyAuthProvider>,
   )
 }

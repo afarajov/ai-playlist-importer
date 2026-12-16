@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { isSpotifyConfigured, readSpotifyConfig } from '../config/spotify.ts'
+import { isYouTubeConfigured, readYouTubeConfig } from '../config/youtube.ts'
 import { AUTH_SESSION_STORAGE_KEY, SONG_DRAFT_STORAGE_KEY } from '../features/auth/storage.ts'
 import { App } from './App.tsx'
 
@@ -145,9 +146,14 @@ describe('App', () => {
 
     expect(screen.getByRole('heading', { name: 'A playlist on your channel.' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'YouTube', current: 'page' })).toBeInTheDocument()
-    expect(screen.getByText('Not connected')).toBeInTheDocument()
-    expect(screen.getByText('Connecting YouTube is the next step.')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Song list')).not.toBeInTheDocument()
+    const connectYouTube = screen.getByRole('button', { name: 'Connect YouTube' })
+    if (isYouTubeConfigured(readYouTubeConfig())) {
+      expect(connectYouTube).toBeEnabled()
+    } else {
+      expect(connectYouTube).toBeDisabled()
+      expect(screen.getByText(/before connecting a YouTube account/i)).toBeInTheDocument()
+    }
+    expect(screen.getByLabelText('Song list')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Playlist Importer' }))
 
