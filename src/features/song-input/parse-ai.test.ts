@@ -32,6 +32,29 @@ describe('AI song parsing', () => {
       title: '',
       issue: 'This line does not name a song.',
       originalLine: 2,
+      youtubeVideoId: null,
+    })
+  })
+
+  it('keeps a YouTube link as a video even when the line has no artist', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({
+      songs: [
+        { artist: '', title: '', uncertain: false, note: '', youtubeId: 'dQw4w9WgXcQ' },
+      ],
+    })))
+
+    const parsed = await parseAiText('https://youtu.be/dQw4w9WgXcQ')
+
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      return
+    }
+    expect(parsed.entries[0]).toMatchObject({
+      artist: '',
+      title: '',
+      issue: null,
+      youtubeVideoId: 'dQw4w9WgXcQ',
+      originalText: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     })
   })
 

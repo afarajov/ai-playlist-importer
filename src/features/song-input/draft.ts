@@ -95,6 +95,7 @@ function isSongEntry(value: unknown): value is SongEntry {
     typeof entry.originalLine === 'number' &&
     typeof entry.artist === 'string' &&
     typeof entry.title === 'string' &&
-    (entry.issue === null || typeof entry.issue === 'string')
+    (entry.issue === null || typeof entry.issue === 'string') &&
+    (entry.youtubeVideoId === undefined || entry.youtubeVideoId === null || typeof entry.youtubeVideoId === 'string')
   )
 }

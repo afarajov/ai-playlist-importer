@@ -4,6 +4,7 @@ import { MatchDetails } from '../matching/MatchDetails.tsx'
 import type { SearchProgress } from '../matching/useSpotifyMatching.ts'
 import type { SongEntry, TrackMatch } from '../../shared/types/index.ts'
 import { formatSongSummary, summarizeSongs } from './review.ts'
+import { youtubeWatchUrl } from './youtube-link.ts'
 
 type SongReviewProps = {
   open: boolean
@@ -68,7 +69,7 @@ export function SongReview({
       if (event.key !== 'Tab' || !dialogRef.current) {
         return
       }
-      const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])')]
+      const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), a[href]')]
       if (focusable.length === 0) {
         return
       }
@@ -278,7 +279,11 @@ function SongRow({
   const [artist, setArtist] = useState(entry.artist)
   const [title, setTitle] = useState(entry.title)
   const positionLabel = String(position).padStart(2, '0')
-  const songLabel = entry.artist && entry.title ? `${entry.artist} - ${entry.title}` : `line ${entry.originalLine}`
+  const songLabel = entry.artist && entry.title
+    ? `${entry.artist} - ${entry.title}`
+    : entry.youtubeVideoId
+      ? 'YouTube video'
+      : `line ${entry.originalLine}`
   const locationLabel = entry.source === 'csv' ? 'Row' : 'Line'
 
   if (editing) {
@@ -346,10 +351,24 @@ function SongRow({
         <span className="w-8 shrink-0 pt-0.5 text-sm text-faint tabular-nums">{positionLabel}</span>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <p className="truncate text-sm font-medium">{entry.artist || 'No artist'}</p>
-            <p className="truncate text-sm text-muted">{entry.title || 'No title'}</p>
-            {entry.issue ? null : <p className="text-xs text-accent">{duplicate ? 'Duplicate' : 'Ready'}</p>}
+            <p className="truncate text-sm font-medium">{entry.artist || (entry.youtubeVideoId ? 'YouTube' : 'No artist')}</p>
+            <p className="truncate text-sm text-muted">{entry.title || (entry.youtubeVideoId ? 'Video from your link' : 'No title')}</p>
+            {entry.issue ? null : (
+              <p className="text-xs text-accent">
+                {duplicate ? 'Duplicate' : entry.youtubeVideoId && (!entry.artist || !entry.title) ? 'YouTube link' : 'Ready'}
+              </p>
+            )}
           </div>
+          {entry.youtubeVideoId ? (
+            <a
+              href={youtubeWatchUrl(entry.youtubeVideoId)}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1 inline-block text-xs font-medium text-youtube hover:underline"
+            >
+              Open YouTube video
+            </a>
+          ) : null}
           {entry.issue ? (
             <p className="mt-1 text-sm leading-5 text-spot">
               {entry.issue}{' '}

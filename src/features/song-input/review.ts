@@ -17,7 +17,7 @@ export function updateSongEntry(
       ...entry,
       artist: nextArtist,
       title: nextTitle,
-      issue: validationIssue(nextArtist, nextTitle),
+      issue: entry.youtubeVideoId ? null : validationIssue(nextArtist, nextTitle),
     }
   })
 }

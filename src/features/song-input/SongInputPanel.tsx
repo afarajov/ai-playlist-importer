@@ -5,6 +5,7 @@ import type { InputMode, SongEntry, WorkflowStage } from '../../shared/types/ind
 import { ImportPanel } from '../import/ImportPanel.tsx'
 import { readImportJournal, writeImportJournal } from '../import/journal.ts'
 import { duplicateEntryIds, withoutProblemEntries } from './duplicates.ts'
+import { youtubeWatchUrl } from './youtube-link.ts'
 import { readSongDraft, writeSongDraft } from './draft.ts'
 import { FileUpload } from './FileUpload.tsx'
 import { describeInputStats } from './input-stats.ts'
@@ -181,7 +182,7 @@ export function SongInputPanel({ onWorkflowStage }: SongInputPanelProps) {
         }
       }
       if (review.every((entry) => entry.source !== 'csv')) {
-        const text = kept.map((entry) => `${entry.artist} - ${entry.title}`).join('\n')
+        const text = kept.map(reviewLine).join('\n')
         setSongText(text)
         setReviewedText(text)
       }
@@ -361,6 +362,12 @@ export function SongInputPanel({ onWorkflowStage }: SongInputPanelProps) {
       ) : null}
     </section>
   )
+}
+
+function reviewLine(entry: SongEntry): string {
+  const named = entry.artist.trim() && entry.title.trim() ? `${entry.artist.trim()} - ${entry.title.trim()}` : ''
+  const link = entry.youtubeVideoId ? youtubeWatchUrl(entry.youtubeVideoId) : ''
+  return [named, link].filter(Boolean).join('\n')
 }
 
 function openImportScreenOnLoad(): boolean {

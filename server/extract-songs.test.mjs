@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { extractionRequest, normalizeSongText, readSongList } from './extract-songs.mjs'
+import { extractionRequest, normalizeSongText, readSongList, songsFromYoutubeOnly } from './extract-songs.mjs'
 
 const clearSong = {
   artist: 'The Weeknd',
   title: 'Blinding Lights',
   uncertain: false,
   note: '',
+  youtubeId: '',
 }
 
 describe('song extraction contract', () => {
@@ -29,13 +30,46 @@ describe('song extraction contract', () => {
   it('trims a clear song and keeps uncertainty when a field is missing', () => {
     expect(readSongList({ songs: [{ ...clearSong, artist: '  The Weeknd  ' }] })).toEqual([clearSong])
     expect(readSongList({
-      songs: [{ artist: 'Coldplay', title: '   ', uncertain: false, note: '' }],
+      songs: [{ artist: 'Coldplay', title: '   ', uncertain: false, note: '', youtubeId: '' }],
     })).toEqual([{
       artist: 'Coldplay',
       title: '',
       uncertain: true,
       note: 'Artist or title is missing.',
+      youtubeId: '',
     }])
+  })
+
+  it('adds a YouTube video from the link and ignores an invented id', () => {
+    const source = [
+      'Radiohead - Creep',
+      'https://youtu.be/dQw4w9WgXcQ',
+      'https://www.youtube.com/shorts/jNQXAC9IVRw',
+    ].join('\n')
+
+    expect(songsFromYoutubeOnly(source)).toBeNull()
+    expect(songsFromYoutubeOnly('1. https://music.youtube.com/watch?v=dQw4w9WgXcQ&t=12s')).toEqual([
+      linked('dQw4w9WgXcQ'),
+    ])
+    expect(readSongList({
+      songs: [
+        { artist: 'Radiohead', title: 'Creep', uncertain: false, note: '', youtubeId: '' },
+        { artist: '', title: 'https://youtu.be/dQw4w9WgXcQ', uncertain: true, note: 'Link', youtubeId: '' },
+      ],
+    }, source)).toEqual([
+      { artist: 'Radiohead', title: 'Creep', uncertain: false, note: '', youtubeId: 'dQw4w9WgXcQ' },
+      linked('jNQXAC9IVRw'),
+    ])
+    expect(readSongList({
+      songs: [{ artist: 'Someone', title: 'Else', uncertain: false, note: '', youtubeId: 'aaaaaaaaaaa' }],
+    }, 'Someone - Else')).toEqual([
+      { artist: 'Someone', title: 'Else', uncertain: false, note: '', youtubeId: '' },
+    ])
+    expect(readSongList({
+      songs: [{ artist: 'Coldplay', title: 'Yellow', uncertain: false, note: '', youtubeId: '' }],
+    }, 'Coldplay - Yellow\nhttps://www.youtube.com/watch?v=yKNxeF4KMsY')).toEqual([
+      { artist: 'Coldplay', title: 'Yellow', uncertain: false, note: '', youtubeId: 'yKNxeF4KMsY' },
+    ])
   })
 
   it('rejects a response that does not match the song list', () => {
@@ -44,3 +78,7 @@ describe('song extraction contract', () => {
     expect(() => readSongList(null)).toThrow(/invalid_model_response/)
   })
 })
+
+function linked(youtubeId) {
+  return { artist: '', title: '', uncertain: false, note: '', youtubeId }
+}

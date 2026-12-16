@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import OpenAI from 'openai'
-import { extractionRequest, normalizeSongText, readSongList } from './extract-songs.mjs'
+import { extractionRequest, normalizeSongText, readSongList, songsFromYoutubeOnly } from './extract-songs.mjs'
 
 const apiKey = process.env.OPENAI_API_KEY
 if (!apiKey || !apiKey.trim()) {
@@ -64,6 +64,12 @@ async function handleParseSongs(request, response) {
     return
   }
 
+  const directLinks = songsFromYoutubeOnly(text)
+  if (directLinks) {
+    sendJson(request, response, 200, { songs: directLinks })
+    return
+  }
+
   if (!takeRateSlot()) {
     sendJson(request, response, 429, { ok: false, error: 'rate_limited' })
     return
@@ -73,7 +79,7 @@ async function handleParseSongs(request, response) {
     const modelResponse = await client.responses.create(extractionRequest(text), {
       signal: AbortSignal.timeout(modelTimeoutMs),
     })
-    const songs = readModelSongs(modelResponse.output_text)
+    const songs = readModelSongs(modelResponse.output_text, text)
     sendJson(request, response, 200, { songs })
   } catch (error) {
     const known = errorCode(error)
@@ -85,12 +91,12 @@ async function handleParseSongs(request, response) {
   }
 }
 
-function readModelSongs(output) {
+function readModelSongs(output, sourceText) {
   if (typeof output !== 'string' || output.trim().length === 0) {
     throw Object.assign(new Error('invalid_model_response'), { code: 'invalid_model_response', statusCode: 502 })
   }
   try {
-    return readSongList(JSON.parse(output))
+    return readSongList(JSON.parse(output), sourceText)
   } catch (error) {
     if (errorCode(error)) {
       throw error

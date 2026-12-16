@@ -141,7 +141,7 @@ describe('Spotify session', () => {
       fetchImpl: async (input, init) => {
         const url = String(input)
         if (url.endsWith('/api/token')) {
-          expect(harness.location.pathname).toBe('/')
+          expect(harness.location.pathname).toBe('/spotify')
           expect(harness.storage.get(PKCE_STORAGE_KEY)).toBeNull()
           const body = init?.body instanceof URLSearchParams ? init.body.toString() : ''
           expect(body).toContain('grant_type=authorization_code')
@@ -170,7 +170,7 @@ describe('Spotify session', () => {
     }
     expect(harness.session.getSnapshot()).toMatchObject({ status: 'signed_in', account, error: null })
     expect(harness.storage.get(AUTH_SESSION_STORAGE_KEY)).not.toContain('ada@example.com')
-    expect(harness.location.pathname).toBe('/')
+    expect(harness.location.pathname).toBe('/spotify')
   })
 
   it('processes one callback once', async () => {

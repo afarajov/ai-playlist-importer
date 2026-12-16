@@ -2,6 +2,7 @@ import { readPublicEnv } from '../../config/env.ts'
 import type { SongEntry } from '../../shared/types/index.ts'
 import type { SongParseResult } from './parse-manual.ts'
 import { createSongId } from './parse-manual.ts'
+import { isYoutubeVideoId, youtubeWatchUrl } from './youtube-link.ts'
 
 const MAX_SONG_TEXT_CHARS = 100_000
 
@@ -10,6 +11,7 @@ type AiSong = {
   title: string
   uncertain: boolean
   note: string
+  youtubeId?: string
 }
 
 export async function parseAiText(text: string, signal?: AbortSignal): Promise<SongParseResult> {
@@ -72,21 +74,25 @@ function isAiSong(value: unknown): value is AiSong {
     && typeof song.title === 'string'
     && typeof song.note === 'string'
     && typeof song.uncertain === 'boolean'
+    && (song.youtubeId === undefined || typeof song.youtubeId === 'string')
 }
 
 function toEntry(song: AiSong, index: number): SongEntry {
   const artist = song.artist.trim()
   const title = song.title.trim()
   const note = song.note.trim()
-  const uncertain = song.uncertain || artist.length === 0 || title.length === 0
+  const youtubeVideoId = song.youtubeId && isYoutubeVideoId(song.youtubeId) ? song.youtubeId : null
+  const named = artist.length > 0 && title.length > 0
+  const uncertain = !youtubeVideoId && (song.uncertain || !named)
   return {
     id: createSongId(),
     source: 'ai',
-    originalText: artist && title ? `${artist} - ${title}` : note || 'Unclear song',
+    originalText: named ? `${artist} - ${title}` : youtubeVideoId ? youtubeWatchUrl(youtubeVideoId) : note || 'Unclear song',
     originalLine: index + 1,
     artist,
     title,
     issue: uncertain ? note || 'This line is unclear.' : null,
+    youtubeVideoId,
   }
 }
 
