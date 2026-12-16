@@ -197,9 +197,7 @@ export class YouTubeSession {
     }
     try {
       const tokens = await exchangeYouTubeCode({
-        clientId: this.config.clientId,
         code: callback.code,
-        redirectUri: this.config.redirectUri,
         codeVerifier: transaction.verifier,
         fetchImpl: this.fetchImpl,
       })
@@ -248,7 +246,6 @@ export class YouTubeSession {
     }
     try {
       const tokens = await refreshYouTubeAccessToken({
-        clientId: this.config.clientId,
         refreshToken: session.refreshToken,
         fetchImpl: this.fetchImpl,
       })
@@ -335,7 +332,7 @@ export class YouTubeSession {
 
   private failFrom(error: unknown, fallback: AuthErrorCode): void {
     if (isYouTubeAuthError(error)) {
-      this.fail(error.code)
+      this.fail(error.code, error.message)
       return
     }
     this.fail(fallback)

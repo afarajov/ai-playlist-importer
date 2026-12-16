@@ -1,7 +1,6 @@
 import type { AuthErrorCode } from '../shared/types/index.ts'
 
 export const GOOGLE_AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
-export const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 export const YOUTUBE_API_BASE_URL = 'https://www.googleapis.com/youtube/v3'
 export const YOUTUBE_SCOPE = 'https://www.googleapis.com/auth/youtube'
 export const YOUTUBE_REFRESH_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000

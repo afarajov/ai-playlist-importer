@@ -17,11 +17,12 @@ describe('YouTube sign-in session', () => {
       fetchImpl: async (input, init) => {
         const url = String(input)
         expect(url).not.toContain('client_secret')
-        if (url === 'https://oauth2.googleapis.com/token') {
-          const body = init?.body instanceof URLSearchParams ? init.body : new URLSearchParams()
-          expect(body.get('grant_type')).toBe('authorization_code')
-          expect(body.get('code_verifier')).toBeTruthy()
-          expect(body.has('client_secret')).toBe(false)
+        if (url === '/api/youtube/token') {
+          expect(JSON.parse(String(init?.body))).toEqual({
+            grant_type: 'authorization_code',
+            code: 'auth-code',
+            code_verifier: expect.any(String),
+          })
           return json({
             access_token: 'access-token',
             refresh_token: 'refresh-token',

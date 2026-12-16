@@ -27,7 +27,7 @@ Open `http://127.0.0.1:5173`. Spotify does not accept `localhost` as a redirect 
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Start the development server |
-| `npm run server` | Start the local organizer on `127.0.0.1:8787` |
+| `npm run server` | Start the local API for song organizing and YouTube sign-in on `127.0.0.1:8787` |
 | `npm run build` | Typecheck and create a production build |
 | `npm run preview` | Serve the production build locally |
 | `npm run typecheck` | Run the TypeScript project build |
@@ -76,6 +76,14 @@ Development Mode limits, from Spotify's current quota-mode documentation:
 Requested scopes are `user-read-private`, `playlist-read-private`, `playlist-read-collaborative`, `playlist-modify-private`, and `playlist-modify-public`. Those playlist scopes cover listing private and collaborative playlists and creating or updating public and private playlists. Email, playback, listening history, library changes, and streaming are not requested. If an older session is missing a playlist scope, the import screen asks you to connect again. The song list in this tab is kept.
 
 The browser keeps the PKCE transaction and the signed-in session in `sessionStorage` for the current tab. That survives the Spotify redirect and a reload, and it is cleared when the tab closes. It is not `localStorage`. Any script running on this origin can read it, so the app never writes tokens into the URL, the interface, or logs.
+
+## YouTube setup
+
+1. In Google Cloud, enable YouTube Data API v3 and add your Google account as a test user if the app is in Testing.
+2. Open your OAuth client of type **Web application**. Its authorized redirect URI must be `http://127.0.0.1:5173/youtube/callback`.
+3. In `.env.local`, set `VITE_YOUTUBE_CLIENT_ID` to that client's ID and `VITE_YOUTUBE_REDIRECT_URI` to the redirect URI.
+4. In `server/.env`, set `YOUTUBE_CLIENT_SECRET` to the secret for the same client. Keep that value in the server environment file.
+5. Run `npm run server` alongside `npm run dev`, then open `http://127.0.0.1:5173/youtube` and select **Connect YouTube**.
 
 ## Song lists
 

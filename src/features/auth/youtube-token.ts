@@ -1,4 +1,3 @@
-import { GOOGLE_TOKEN_URL } from '../../config/youtube.ts'
 import type { AuthErrorCode } from '../../shared/types/index.ts'
 import { YouTubeAuthError } from './youtube-errors.ts'
 
@@ -10,9 +9,7 @@ export type YouTubeTokenSet = {
 }
 
 export function exchangeYouTubeCode(input: {
-  clientId: string
   code: string
-  redirectUri: string
   codeVerifier: string
   fetchImpl: typeof fetch
 }): Promise<YouTubeTokenSet> {
@@ -20,18 +17,15 @@ export function exchangeYouTubeCode(input: {
     fetchImpl: input.fetchImpl,
     failure: 'token_exchange_failed',
     requireRefreshToken: true,
-    body: new URLSearchParams({
-      client_id: input.clientId,
+    body: {
       grant_type: 'authorization_code',
       code: input.code,
-      redirect_uri: input.redirectUri,
       code_verifier: input.codeVerifier,
-    }),
+    },
   })
 }
 
 export function refreshYouTubeAccessToken(input: {
-  clientId: string
   refreshToken: string
   fetchImpl: typeof fetch
 }): Promise<YouTubeTokenSet> {
@@ -39,26 +33,25 @@ export function refreshYouTubeAccessToken(input: {
     fetchImpl: input.fetchImpl,
     failure: 'refresh_failed',
     requireRefreshToken: false,
-    body: new URLSearchParams({
-      client_id: input.clientId,
+    body: {
       grant_type: 'refresh_token',
       refresh_token: input.refreshToken,
-    }),
+    },
   })
 }
 
 async function requestYouTubeToken(input: {
-  body: URLSearchParams
+  body: Record<string, string>
   fetchImpl: typeof fetch
   failure: Extract<AuthErrorCode, 'token_exchange_failed' | 'refresh_failed'>
   requireRefreshToken: boolean
 }): Promise<YouTubeTokenSet> {
   let response: Response
   try {
-    response = await input.fetchImpl.call(globalThis, GOOGLE_TOKEN_URL, {
+    response = await input.fetchImpl.call(globalThis, '/api/youtube/token', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: input.body,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input.body),
     })
   } catch (error) {
     if (error instanceof YouTubeAuthError) {
@@ -68,10 +61,20 @@ async function requestYouTubeToken(input: {
   }
 
   const body = await readJson(response)
-  if (isInvalidGrant(body)) {
-    throw new YouTubeAuthError('invalid_grant')
-  }
   if (!response.ok) {
+    const error = isRecord(body) ? body.error : null
+    if (error === 'invalid_grant') {
+      throw new YouTubeAuthError('invalid_grant')
+    }
+    if (error === 'youtube_oauth_not_configured') {
+      throw new YouTubeAuthError(input.failure, 'Set YOUTUBE_CLIENT_SECRET in server/.env and restart the local server.')
+    }
+    if (error === 'invalid_client') {
+      throw new YouTubeAuthError(input.failure, 'Google rejected the OAuth client. Check that the client ID and client secret come from the same Google OAuth client.')
+    }
+    if (!body && (response.status === 404 || response.status >= 500)) {
+      throw new YouTubeAuthError(input.failure, 'Start the local server with npm run server, then connect YouTube again.')
+    }
     throw new YouTubeAuthError(input.failure)
   }
   return parseTokenSet(body, input.requireRefreshToken, input.failure)
@@ -117,10 +120,6 @@ async function readJson(response: Response): Promise<unknown> {
   } catch {
     return null
   }
-}
-
-function isInvalidGrant(body: unknown): boolean {
-  return isRecord(body) && body.error === 'invalid_grant'
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
