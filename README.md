@@ -1,182 +1,112 @@
 # Playlist Importer
 
-Turn a list of songs into a Spotify playlist with as little effort as possible.
+Turn a pasted song list or a `.txt`, `.csv`, or `.docx` file into a Spotify or YouTube playlist. Review the songs, find matching tracks or videos, and add them to a new or existing playlist. **Manual Mode** reads structured lists. **AI Mode** organizes messy text and preserves YouTube video links from the source.
 
-This repository is a single-page playlist importer. Spotify sign-in uses the Authorization Code flow with PKCE in the browser. Manual lists, `.txt`, `.csv`, or `.docx` files, and messy text organized by a local AI server can be reviewed, matched to Spotify tracks locally, and appended to a playlist. The AI server sees only the song text.
+## Run locally
 
-## Stack
-
-- React 19, TypeScript, Vite
-- Tailwind CSS
-- Vitest and React Testing Library
-- ESLint
-
-The interface still loads without Spotify credentials. Connecting an account requires the configuration below.
-
-## Setup
+Use Node.js 20.19+ on the 20.x line, or Node.js 22.12+.
 
 ```bash
-npm install
-npm run dev
+npm ci
+cp .env.example .env.local
 ```
 
-Open `http://127.0.0.1:5173`. Spotify does not accept `localhost` as a redirect URI, and the development server is bound to the loopback address so the redirect matches exactly.
+Configure the services you want to use, then run these commands in separate terminals from the project directory.
 
-## Scripts
-
-| Command | Purpose |
+| Command | When you need it |
 | --- | --- |
-| `npm run dev` | Start the development server |
-| `npm run server` | Start the local API for song organizing and YouTube sign-in on `127.0.0.1:8787` |
-| `npm run build` | Typecheck and create a production build |
-| `npm run preview` | Serve the production build locally |
-| `npm run typecheck` | Run the TypeScript project build |
-| `npm run lint` | Run ESLint |
-| `npm test` | Run unit and component tests |
+| `npm run dev` | Always. Serves the app at `http://127.0.0.1:5173`. |
+| `npm run server` | For YouTube sign-in and refresh, and for **AI Mode** on either platform. Listens at `http://127.0.0.1:8787`. |
 
-## Environment
+Open **[127.0.0.1:5173](http://127.0.0.1:5173)** and choose Spotify or YouTube. Use that exact address so the OAuth callbacks match. Spotify in **Manual Mode** only needs the first process.
 
-Copy `.env.example` to `.env.local`:
+### Spotify
 
-```bash
+1. Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
+2. Register `http://127.0.0.1:5173/callback` as a redirect URI and copy the app's Client ID into `.env.local`. Spotify sign-in uses PKCE in the browser. The Client ID is the only Spotify credential the app uses. [Spotify redirect URI rules](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri)
+3. Select **Connect Spotify** in the app. If you're connecting a second account, check the app's user access settings. [Spotify user management](https://developer.spotify.com/personal/documentation/web-api/concepts/user-management)
+
+```dotenv
+# .env.local
 VITE_SPOTIFY_CLIENT_ID=your_spotify_client_id
 VITE_SPOTIFY_REDIRECT_URI=http://127.0.0.1:5173/callback
-VITE_API_BASE_URL=
 ```
 
-- `VITE_SPOTIFY_CLIENT_ID` — public Spotify client ID. This is not a secret.
-- `VITE_SPOTIFY_REDIRECT_URI` — must exactly match a redirect URI registered in the Spotify Dashboard. Do not substitute `localhost`.
-- `VITE_API_BASE_URL` — future backend that will host AI parsing. Unused today.
+### YouTube
 
-The app stays usable when these values are missing. Connect Spotify stays disabled and names the missing variables. Do not put a Spotify client secret or an AI API key in frontend environment files. `.env` files are gitignored. `.env.example` is the committed template.
+1. In your Google Cloud project, enable **YouTube Data API v3**. [YouTube Data API setup](https://developers.google.com/youtube/data/getting-started)
+2. In **Google Auth Platform → Audience**, add the Google account linked to your YouTube channel as a test user if the app is in **Testing**. [Google Auth Platform setup](https://support.google.com/cloud/answer/15544987)
+3. In **Clients**, create an OAuth client of type **Web application** and add `http://127.0.0.1:5173/youtube/callback` under **Authorized redirect URIs**. Copy the Client ID to `.env.local` and the matching Client secret to `server/.env`. Google displays the full secret when it is created. If you missed it, use **Add secret** on the same client. [Managing Google OAuth clients](https://support.google.com/cloud/answer/15549257)
+4. With both local processes running, select **Connect YouTube** and approve the requested access.
 
-## Spotify Developer Setup
+```dotenv
+# .env.local
+VITE_YOUTUBE_CLIENT_ID=your_google_oauth_client_id
+VITE_YOUTUBE_REDIRECT_URI=http://127.0.0.1:5173/youtube/callback
+```
 
-1. Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and sign in.
-2. Create an app. The app starts in Development Mode.
-3. Copy the Client ID into `VITE_SPOTIFY_CLIENT_ID`. Leave the client secret out of this project.
-4. In the app settings, add this redirect URI exactly:
+```dotenv
+# server/.env
+YOUTUBE_CLIENT_SECRET=your_google_oauth_client_secret
+```
 
-   `http://127.0.0.1:5173/callback`
+### OpenAI
 
-   A production deployment needs its own HTTPS redirect URI. It will not match the local value.
-5. Save the settings, then create `.env.local` from the example above.
-6. Restart `npm run dev` and open `http://127.0.0.1:5173`.
-7. Choose Connect Spotify, approve the requested permissions on Spotify's page, and return to the importer. The header shows the account name.
-8. Open the account menu and choose Disconnect to remove the local session. This does not revoke Spotify's authorization grant. Connect Spotify starts a new sign-in.
+To organize free-form text, add your [OpenAI API key](https://platform.openai.com/api-keys) to `server/.env` on its own line.
 
-Development Mode limits, from Spotify's current quota-mode documentation:
+```dotenv
+# server/.env
+OPENAI_API_KEY=your_openai_api_key
+```
 
-- The app owner needs Spotify Premium.
-- At most five users can be allowlisted. Add them in the Dashboard under Settings, then Users Management.
-- A user who is not allowlisted can still complete the Spotify login, but Web API requests return 403.
-- Development Mode has a request quota. A 429 response is a quota or rate limit, not a failed password.
-- Extended quota mode is for organizations and is not part of this app.
+Create `server/.env` if it is missing and keep `YOUTUBE_CLIENT_SECRET` and `OPENAI_API_KEY` there. Git ignores both local environment files. Restart `npm run server` after editing `server/.env`. After editing `.env.local`, restart Vite and, for YouTube client settings, the local API server as well.
 
-Requested scopes are `user-read-private`, `playlist-read-private`, `playlist-read-collaborative`, `playlist-modify-private`, and `playlist-modify-public`. Those playlist scopes cover listing private and collaborative playlists and creating or updating public and private playlists. Email, playback, listening history, library changes, and streaming are not requested. If an older session is missing a playlist scope, the import screen asks you to connect again. The song list in this tab is kept.
+## Import a playlist
 
-The browser keeps the PKCE transaction and the signed-in session in `sessionStorage` for the current tab. That survives the Spotify redirect and a reload, and it is cleared when the tab closes. It is not `localStorage`. Any script running on this origin can read it, so the app never writes tokens into the URL, the interface, or logs.
+1. Choose **Spotify** or **YouTube** and connect your account.
+2. Paste a list or choose a file, then click **Review Songs**. Edit or remove entries in the review.
+3. Click **Find on Spotify** or **Find on YouTube** to match the remaining songs. Review the matches before proceeding.
+4. Click **Choose playlist** and confirm the import into an existing playlist or a new one. New playlists default to private on both platforms.
 
-## YouTube setup
+| Destination | What to expect |
+| --- | --- |
+| **Spotify** | Strong matches are selected automatically. Use **Change match** or **Search manually** to pick another recording. Existing playlists default to skipping tracks already present. Spotify imports in batches and records confirmed progress for the current browser tab. |
+| **YouTube** | In AI Mode, links from the source go straight into the review as ready videos. Search runs only for songs without a video and tries Music results first. If every entry already has a video, go straight to **Choose playlist**. Videos are added individually. If an import stops, check the destination playlist before trying again. |
 
-1. In Google Cloud, enable YouTube Data API v3 and add your Google account as a test user if the app is in Testing.
-2. Open your OAuth client of type **Web application**. Its authorized redirect URI must be `http://127.0.0.1:5173/youtube/callback`.
-3. In `.env.local`, set `VITE_YOUTUBE_CLIENT_ID` to that client's ID and `VITE_YOUTUBE_REDIRECT_URI` to the redirect URI.
-4. In `server/.env`, set `YOUTUBE_CLIENT_SECRET` to the secret for the same client. Keep that value in the server environment file.
-5. Run `npm run server` alongside `npm run dev`, then open `http://127.0.0.1:5173/youtube` and select **Connect YouTube**.
+### Input formats
 
-## Song lists
-
-Manual Mode reads one song per line:
+**Manual Mode** uses one `Artist - Song Title` entry per line, with spaces around the hyphen. Use one paragraph per song in DOCX. Manual CSV requires `artist` and `title` columns in either order.
 
 ```text
 The Weeknd - Blinding Lights
-Arctic Monkeys - 505
 Radiohead - Creep
 ```
 
-The separator is ` - `, including the spaces. Only the first separator matters, so `Artist - Song Title - Live Version` keeps `Song Title - Live Version` as the title. Empty lines are skipped. A line without that separator, or with a missing artist or title, stays in the review with an explanation. Spelling is not corrected here.
+**AI Mode** accepts free-form text, numbered lists, and song names mixed with video links. The local server can parse a list made entirely of YouTube video URLs without calling OpenAI. For other input the server sends the extracted text to OpenAI for song parsing. The file itself is read in the browser. File size is limited to 1 MiB, and lists are limited to 1,000 entries.
 
-`.txt` files use the same format. `.docx` files use one paragraph per song in that same format. `.csv` files need `artist` and `title` columns in either order. Extra columns are ignored. Quoted values can contain commas.
+## Troubleshooting
 
-```csv
-artist,title
-The Weeknd,Blinding Lights
-Arctic Monkeys,505
-```
+| Symptom | What to check |
+| --- | --- |
+| **Connect Spotify** or **Connect YouTube** is disabled | Check the Client ID and redirect URI in `.env.local` and restart Vite. |
+| OAuth redirect fails | Use `http://127.0.0.1:5173` in the browser and compare the full callback URL in the provider dashboard with the environment value. |
+| YouTube sign-in asks you to start the local server | Run `npm run server` and open the [local API health endpoint](http://127.0.0.1:8787/health). A running server returns `{"ok":true}`. |
+| Google rejects the OAuth client | Check that the Client ID and secret belong to the same OAuth client, then restart the local API server. |
+| **The organizer is unavailable** | Check that `OPENAI_API_KEY` is set in `server/.env`, restart the local API server, then retry **Review Songs**. If it still fails, check the server terminal for the provider error. |
 
-Files are read in the browser as UTF-8, up to 1 MB and 1,000 songs. Nothing is uploaded. Choosing a file asks before it replaces a list you already typed or reviewed. The same artist and title, ignoring case and extra spaces, is marked as a duplicate. Find on Spotify removes those later copies, along with lines that are not `Artist - Song Title`, and searches what remains. The first copy of a song stays.
+## Development
 
-AI Mode does not use this separator. **Review Songs** sends the typed text to `POST /api/parse-songs` on the local organizer. The model is `gpt-6-luna` with reasoning turned off. It may correct an obvious artist or title spelling and must mark an unclear line as uncertain instead of inventing a song. The server checks that shape before the page shows it. Unclear lines stay in the review until they have both an artist and a title. Find on Spotify still searches only complete lines. The same duplicate rows are not removed during import. A repeated song in the list stays repeated unless that exact Spotify track is already in the destination playlist and skipping is turned on.
+The frontend uses React, TypeScript, Vite, and Tailwind CSS. Vite proxies local `/api` requests to the Node.js server. Leave `VITE_API_BASE_URL` empty for this setup. It can override the origin for song parsing. The server handles OpenAI requests and exchanges or refreshes YouTube tokens. The browser calls the Spotify and YouTube catalog and playlist APIs. Session tokens and song drafts use browser session storage.
 
-## Spotify search
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run Vitest tests |
+| `npm run lint` | Run ESLint |
+| `npm run typecheck` | Run TypeScript checks |
+| `npm run build` | Typecheck and build the frontend |
+| `npm run preview` | Serve the built frontend locally |
 
-**Find on Spotify** searches only songs that already have an artist and a title. The search uses `GET /search?type=track&limit=10`. Development Mode does not allow a higher limit. Each song tries a precise `track:` and `artist:` query first, then a broader query, then a title query, and stops early when a match is already strong. At most three searches are used per song. Two songs are searched at a time, with a short pause between requests.
-
-Repeated artist and title pairs share one search result during that run. Cancelling a search keeps matches that already finished. A 429 with `Retry-After` waits once and retries that request. A 429 with `error.reason` of `QUOTA_EXCEEDED` stops the queue instead of retrying. A failed request is shown as an error, not as “not found”.
-
-Matching runs locally. It compares normalized artist and title text, then adjusts the score for live, remix, acoustic, radio-edit, and similar versions. A remaster is only a small penalty. The score is a 0–100 similarity score, not a probability:
-
-- High confidence: the track is selected automatically and can still be changed.
-- Medium confidence: the best track is shown and must be confirmed.
-- Low confidence or no suitable track: nothing is selected until the user chooses one.
-
-**Change match** lists the returned recordings. **Confirm** accepts the open choice and closes that list. **Search manually** runs one explicit Spotify query for that row. Editing the artist or title clears that row’s match and leaves the other rows alone. Confirmed tracks and high-confidence matches are the songs that can be imported, in the original list order.
-
-Thresholds and request limits live in `src/features/matching/config.ts`.
-
-## Playlist import
-
-**Choose playlist** appears after at least one song is ready. The song list stays on this device while you pick a destination.
-
-**Existing playlist** loads the first page of `GET /me/playlists` (50 at a time). Followed playlists that you do not own and that are not collaborative are hidden. Playlists you own are treated as editable. Ownership matches either the stable `account_id` or the legacy Spotify user `id`, because playlist owners still use the legacy id. Collaborative playlists are shown with a note that Spotify still has to allow the change. **Load more playlists** fetches the next page. The name filter searches only playlists already loaded.
-
-**Skip songs already in playlist** is the default for an existing playlist. The app reads `GET /playlists/{id}/items` and compares Spotify track URIs, not song titles. Tracks already in the playlist are left out and counted separately. Repeated rows in your own list are still added when that track is not already there. **Allow duplicates** appends every ready track, including ones the playlist already has. If Spotify refuses to show the playlist contents, duplicate checking is unavailable and the import does not pretend the playlist is empty. You can choose to import without that check.
-
-**New playlist** asks for a name, an optional description, and public or private visibility. Private is the default. The playlist is not created when you type the name or switch tabs. `POST /me/playlists` runs only after the final confirmation, and only if there are songs to add. `public` is sent explicitly so Spotify’s default of public is not used by accident.
-
-The preview shows the destination, how many songs were entered, how many are ready, how many still need review, and how many were not found. Nothing is sent until you press the import button. The label is **Add N songs to playlist** or **Create playlist and import N songs**.
-
-Tracks are appended in the prepared order with `POST /playlists/{id}/items`, at most 100 URIs per request, one batch at a time. Progress counts songs Spotify has confirmed. A confirmed failure stops later batches so their order is not scrambled. Those later batches can be retried without sending the batches that already succeeded. A lost response, a network drop, or an HTTP 500 is treated as uncertain: that batch is not sent again until you check the playlist or explicitly say the songs are missing. A new playlist that might already have been created is not created a second time automatically. The app does not delete, replace, rename, or reorder an existing playlist.
-
-A normal 429 waits once, up to 20 seconds, and retries that rejected request. `QUOTA_EXCEEDED` stops the import. An expired access token is refreshed with the existing session. If Spotify still rejects the session, reconnect from the header; the song draft remains in this tab. Completed batches are kept. If the page closes during an import, this tab stores an import journal in `sessionStorage` without tokens. Reloading shows the last confirmed state and does not continue the request. The journal cannot prove what an in-flight request did, and it disappears when the tab closes.
-
-## Current status
-
-Implemented:
-
-- Dark single-page layout
-- AI Mode / Manual Mode toggle, defaulting to Manual Mode
-- Song list field that keeps its text when the mode changes, including across the Spotify redirect
-- Manual review of `Artist - Song Title` lines, plus `.txt`, `.csv`, and `.docx` import
-- Editing, removal, validation, and exact duplicate marking
-- Spotify track search, local match scoring, alternative selection, and manual search
-- Mode-specific guidance and placeholders
-- AI organizing for messy text, through the local server, with uncertain lines kept visible
-- Workflow indicator through review, playlist choice, and import
-- Spotify Authorization Code flow with PKCE, token refresh, profile display, and local disconnect
-- Playlist selection, private or public playlist creation, ordered batch import, and result reporting
-
-The organizer is a second local process. Run `npm run server` beside `npm run dev`. Its key is `OPENAI_API_KEY` in `server/.env`, which git already ignores. The page does not receive that key.
-
-## Layout
-
-```text
-server/               local organizer, song schema, and response checks
-src/
-  app/                  page composition and layout width
-  components/layout/    header, hero, footer
-  components/workflow/  import steps
-  components/ui/        shared controls
-  features/auth/        PKCE, token session, account controls
-  features/song-input/  mode, text input, manual, CSV, and AI review
-  features/matching/    normalization, scoring, search queue, match review
-  features/import/      playlist choice, import plan, batches, and recovery
-  services/spotify/     authenticated request helper, profile, search, and playlists
-  shared/types/         application data model
-  config/               public environment values and Spotify endpoints
-```
-
-## Next phase
-
-The organizer runs only on this machine. A later phase can host that same server. It must still keep the model away from Spotify tokens, track IDs, and playlist contents.
+- [`src/features/song-input`](src/features/song-input) contains file parsing, review, and AI input.
+- [`src/features/matching`](src/features/matching), [`src/features/import`](src/features/import), and [`src/features/youtube`](src/features/youtube) contain search, matching, and playlist workflows.
+- [`src/features/auth`](src/features/auth) and [`src/services`](src/services) contain account sessions and platform API clients.
+- [`server`](server) contains the local API, song extraction schema, and Google token exchange.
