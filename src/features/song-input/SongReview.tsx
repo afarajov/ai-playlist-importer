@@ -4,6 +4,7 @@ import { MatchDetails } from '../matching/MatchDetails.tsx'
 import type { SearchProgress } from '../matching/useSpotifyMatching.ts'
 import type { SongEntry, TrackMatch } from '../../shared/types/index.ts'
 import { formatSongSummary, summarizeSongs } from './review.ts'
+import { youtubeWatchUrl } from './youtube-link.ts'
 
 type SongReviewProps = {
   open: boolean
@@ -15,6 +16,8 @@ type SongReviewProps = {
   cleanupNote: string | null
   readyCount: number
   isAuthenticated: boolean
+  library?: 'spotify' | 'youtube'
+  videoTitles?: Readonly<Record<string, string>>
   onClose: () => void
   onEdit: (id: string, artist: string, title: string) => void
   onRemove: (id: string) => void
@@ -37,6 +40,8 @@ export function SongReview({
   cleanupNote,
   readyCount,
   isAuthenticated,
+  library = 'spotify',
+  videoTitles = {},
   onClose,
   onEdit,
   onRemove,
@@ -68,7 +73,7 @@ export function SongReview({
       if (event.key !== 'Tab' || !dialogRef.current) {
         return
       }
-      const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])')]
+      const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), a[href]')]
       if (focusable.length === 0) {
         return
       }
@@ -144,7 +149,7 @@ export function SongReview({
             </div>
           ))}
         </dl>
-        {progress ? <SearchProgressBar progress={progress} notice={notice} onCancel={onCancelSearch} /> : null}
+        {progress ? <SearchProgressBar progress={progress} notice={notice} library={library} onCancel={onCancelSearch} /> : null}
         <ol className="max-h-[calc(100dvh-18rem)] divide-y divide-line overflow-y-auto overscroll-contain px-4 sm:max-h-[min(28rem,calc(100dvh-18rem))] sm:px-5">
           {entries.length === 0 ? (
             <li className="py-6 text-sm text-muted">No songs left in this list.</li>
@@ -156,6 +161,7 @@ export function SongReview({
                 position={index + 1}
                 duplicate={duplicateIds.has(entry.id)}
                 match={matches[entry.id]}
+                videoTitle={videoTitles[entry.id]}
                 searchBusy={progress?.active === true}
                 onEdit={onEdit}
                 onRemove={onRemove}
@@ -171,7 +177,7 @@ export function SongReview({
           {cleanupNote ? <p className="mb-3 text-sm leading-6 text-muted">{cleanupNote}</p> : null}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p id="find-spotify-note" className="text-sm leading-6 text-muted">
-              {searchNote(summary.valid, entries.length, isAuthenticated, readyCount, progress?.active === true)}
+              {searchNote(summary.valid, entries.length, isAuthenticated, readyCount, progress?.active === true, library)}
             </p>
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
               <button
@@ -181,7 +187,7 @@ export function SongReview({
                 onClick={onFind}
                 className={`inline-flex h-11 w-full items-center justify-center rounded-full px-5 text-sm font-semibold sm:w-auto ${readyCount > 0 ? 'border border-line text-muted hover:border-line-strong hover:text-text' : 'bg-accent text-accent-ink hover:bg-[#34c978] disabled:cursor-not-allowed disabled:bg-[#143024] disabled:text-accent'}`}
               >
-                Find on Spotify
+                {library === 'youtube' ? 'Find on YouTube' : 'Find on Spotify'}
               </button>
               {readyCount > 0 ? (
                 <button type="button" onClick={onChoosePlaylist} className="inline-flex h-11 w-full items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-accent-ink hover:bg-[#34c978] sm:w-auto">
@@ -197,30 +203,50 @@ export function SongReview({
   )
 }
 
-function searchNote(valid: number, entryCount: number, isAuthenticated: boolean, readyCount: number, searching: boolean): string {
+function searchNote(
+  valid: number,
+  entryCount: number,
+  isAuthenticated: boolean,
+  readyCount: number,
+  searching: boolean,
+  library: 'spotify' | 'youtube',
+): string {
+  const name = library === 'youtube' ? 'YouTube' : 'Spotify'
   if (!isAuthenticated) {
-    return 'Connect Spotify in the header before searching.'
+    return `Connect ${name} in the header before searching.`
   }
   if (valid === 0) {
     return entryCount > 0
-      ? 'Find on Spotify removes duplicates and lines that are not Artist - Song Title.'
+      ? `Find on ${name} removes duplicates and lines that are not Artist - Song Title.`
       : 'Correct a song before searching.'
   }
   if (searching) {
-    return 'Searching the songs that are ready. Spotify playlists are not changed.'
+    return `Searching the songs that are ready. ${name} playlists are not changed.`
   }
   if (readyCount > 0) {
-    return `${readyCount} ${readyCount === 1 ? 'track is' : 'tracks are'} ready for import. Choose a playlist when the matches look right.`
+    const noun = library === 'youtube' ? (readyCount === 1 ? 'video is' : 'videos are') : (readyCount === 1 ? 'track is' : 'tracks are')
+    return `${readyCount} ${noun} ready for import. Choose a playlist when the matches look right.`
   }
-  return 'Searches the songs that are ready. Spotify playlists are not changed.'
+  return `Searches the songs that are ready. ${name} playlists are not changed.`
 }
 
-function SearchProgressBar({ progress, notice, onCancel }: { progress: SearchProgress; notice: string | null; onCancel: () => void }) {
+function SearchProgressBar({
+  progress,
+  notice,
+  library,
+  onCancel,
+}: {
+  progress: SearchProgress
+  notice: string | null
+  library: 'spotify' | 'youtube'
+  onCancel: () => void
+}) {
   const percent = progress.total === 0 ? 0 : Math.round((progress.completed / progress.total) * 100)
+  const name = library === 'youtube' ? 'YouTube' : 'Spotify'
   return (
     <div className="border-b border-line px-4 py-3 sm:px-5">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-text">{progress.active ? 'Searching Spotify…' : 'Spotify search'}</p>
+        <p className="text-sm text-text">{progress.active ? `Searching ${name}…` : `${name} search`}</p>
         <p className="text-sm text-muted tabular-nums">
           {progress.completed} / {progress.total}
         </p>
@@ -231,7 +257,7 @@ function SearchProgressBar({ progress, notice, onCancel }: { progress: SearchPro
         aria-valuemin={0}
         aria-valuemax={progress.total}
         aria-valuenow={progress.completed}
-        aria-label="Spotify search progress"
+        aria-label={`${name} search progress`}
       >
         <div className="h-full bg-accent" style={{ width: `${percent}%` }} />
       </div>
@@ -254,6 +280,7 @@ function SongRow({
   position,
   duplicate,
   match,
+  videoTitle,
   searchBusy,
   onEdit,
   onRemove,
@@ -266,6 +293,7 @@ function SongRow({
   position: number
   duplicate: boolean
   match: TrackMatch | undefined
+  videoTitle?: string
   searchBusy: boolean
   onEdit: (id: string, artist: string, title: string) => void
   onRemove: (id: string) => void
@@ -278,7 +306,11 @@ function SongRow({
   const [artist, setArtist] = useState(entry.artist)
   const [title, setTitle] = useState(entry.title)
   const positionLabel = String(position).padStart(2, '0')
-  const songLabel = entry.artist && entry.title ? `${entry.artist} - ${entry.title}` : `line ${entry.originalLine}`
+  const songLabel = entry.artist && entry.title
+    ? `${entry.artist} - ${entry.title}`
+    : entry.youtubeVideoId
+      ? 'YouTube video'
+      : `line ${entry.originalLine}`
   const locationLabel = entry.source === 'csv' ? 'Row' : 'Line'
 
   if (editing) {
@@ -346,10 +378,24 @@ function SongRow({
         <span className="w-8 shrink-0 pt-0.5 text-sm text-faint tabular-nums">{positionLabel}</span>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <p className="truncate text-sm font-medium">{entry.artist || 'No artist'}</p>
-            <p className="truncate text-sm text-muted">{entry.title || 'No title'}</p>
-            {entry.issue ? null : <p className="text-xs text-accent">{duplicate ? 'Duplicate' : 'Ready'}</p>}
+            <p className="truncate text-sm font-medium">{entry.artist || (entry.youtubeVideoId ? 'YouTube' : 'No artist')}</p>
+            <p className="truncate text-sm text-muted">{entry.title || (entry.youtubeVideoId ? 'Video from your link' : 'No title')}</p>
+            {entry.issue ? null : (
+              <p className="text-xs text-accent">
+                {duplicate ? 'Duplicate' : entry.youtubeVideoId && (!entry.artist || !entry.title) ? 'YouTube link' : 'Ready'}
+              </p>
+            )}
           </div>
+          {entry.youtubeVideoId ? (
+            <a
+              href={youtubeWatchUrl(entry.youtubeVideoId)}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1 inline-block text-xs font-medium text-youtube hover:underline"
+            >
+              {videoTitle ? videoTitle : 'Open YouTube video'}
+            </a>
+          ) : null}
           {entry.issue ? (
             <p className="mt-1 text-sm leading-5 text-spot">
               {entry.issue}{' '}

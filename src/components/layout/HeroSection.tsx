@@ -1,9 +1,10 @@
 export function HeroSection() {
   return (
     <section aria-labelledby="product-heading">
+      <p className="text-sm font-medium text-accent">Spotify</p>
       <h1
+        className="mt-3 max-w-[14ch] text-[2.35rem] leading-[1.05] font-semibold tracking-[-0.045em] text-balance sm:max-w-none sm:text-[2.75rem]"
         id="product-heading"
-        className="max-w-[14ch] text-[2.35rem] leading-[1.05] font-semibold tracking-[-0.045em] text-balance sm:max-w-none sm:text-[2.75rem]"
       >
         Your music. One playlist.
       </h1>

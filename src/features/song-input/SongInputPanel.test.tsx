@@ -2,12 +2,15 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SpotifyAuthProvider } from '../auth/SpotifyAuthProvider.tsx'
+import { YouTubeAuthProvider } from '../auth/YouTubeAuthProvider.tsx'
 import { SongInputPanel } from './SongInputPanel.tsx'
 
 function renderPanel() {
   return render(
     <SpotifyAuthProvider>
-      <SongInputPanel />
+      <YouTubeAuthProvider>
+        <SongInputPanel />
+      </YouTubeAuthProvider>
     </SpotifyAuthProvider>,
   )
 }
@@ -199,6 +202,24 @@ describe('song review', () => {
     expect(screen.getByText('Creep')).toBeInTheDocument()
     expect(screen.getByLabelText('Song list')).toHaveValue('creep radiohead\n')
     expect(screen.getByText('songs.txt')).toBeInTheDocument()
+  })
+
+  it('shows a YouTube link as a video the organizer can add directly', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      songs: [{ artist: 'Radiohead', title: 'Creep', uncertain: false, note: '', youtubeId: 'dQw4w9WgXcQ' }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+    renderPanel()
+    await user.click(screen.getByRole('radio', { name: 'AI Mode' }))
+    await user.type(screen.getByLabelText('Song list'), 'https://youtu.be/dQw4w9WgXcQ')
+    await user.click(screen.getByRole('button', { name: 'Review Songs' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Parsed songs' })).toBeInTheDocument()
+    expect(screen.getByText('Creep')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open YouTube video' })).toHaveAttribute(
+      'href',
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    )
   })
 })
 

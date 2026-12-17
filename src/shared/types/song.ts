@@ -10,6 +10,7 @@ export type SongSource = 'manual' | 'txt' | 'csv' | 'ai'
  * A song line after manual or file parsing.
  * `artist` and `title` are the current edited values. `originalText` stays as imported.
  * Spotify search results are not stored here.
+ * `youtubeVideoId` is set when the user's text already contained that video.
  */
 export type SongEntry = {
   id: string
@@ -19,6 +20,7 @@ export type SongEntry = {
   artist: string
   title: string
   issue: string | null
+  youtubeVideoId?: string | null
 }
 
 export type SongRecord = {

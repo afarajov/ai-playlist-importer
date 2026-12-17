@@ -25,6 +25,16 @@ describe('duplicate detection', () => {
     expect(withoutProblemEntries(entries).map((entry) => entry.id)).toEqual(['1', '4'])
   })
 
+  it('keeps videos that arrived as YouTube links', () => {
+    const entries = [
+      song({ id: '1', artist: '', title: '', youtubeVideoId: 'dQw4w9WgXcQ' }),
+      song({ id: '2', artist: '', title: '', youtubeVideoId: 'jNQXAC9IVRw' }),
+      song({ id: '3', artist: '', title: '', youtubeVideoId: 'dQw4w9WgXcQ' }),
+    ]
+
+    expect(withoutProblemEntries(entries).map((entry) => entry.id)).toEqual(['1', '2'])
+  })
+
   it('marks a later exact copy and ignores different songs', () => {
     const entries = [
       song({ id: '1', artist: 'The Weeknd', title: 'Blinding Lights', originalLine: 1 }),

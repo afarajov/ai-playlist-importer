@@ -2,12 +2,25 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { isSpotifyConfigured, readSpotifyConfig } from '../config/spotify.ts'
+import { isYouTubeConfigured, readYouTubeConfig } from '../config/youtube.ts'
 import { AUTH_SESSION_STORAGE_KEY, SONG_DRAFT_STORAGE_KEY } from '../features/auth/storage.ts'
 import { App } from './App.tsx'
 
 describe('App', () => {
-  it('renders the product introduction and the current workflow step', () => {
+  it('opens on a choice between Spotify and YouTube', () => {
     render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'One list. Two places to keep it.' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open Spotify' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Open YouTube' })).toBeEnabled()
+    expect(screen.queryByLabelText('Song list')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /connect spotify/i })).not.toBeInTheDocument()
+  })
+
+  it('renders the product introduction and the current workflow step', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Open Spotify' }))
 
     expect(screen.getByRole('heading', { name: 'Your music. One playlist.' })).toBeInTheDocument()
     expect(
@@ -28,8 +41,10 @@ describe('App', () => {
     expect(screen.getByText(/files stay on this device/i)).toBeInTheDocument()
   })
 
-  it('starts in Manual Mode with format guidance', () => {
+  it('starts in Manual Mode with format guidance', async () => {
+    const user = userEvent.setup()
     render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Open Spotify' }))
 
     expect(screen.getByRole('radio', { name: 'Manual Mode' })).toBeChecked()
     expect(screen.getByText('Enter your songs using the required format.')).toBeInTheDocument()
@@ -43,6 +58,7 @@ describe('App', () => {
   it('switches to AI Mode guidance without clearing the song list', async () => {
     const user = userEvent.setup()
     render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Open Spotify' }))
 
     const songList = screen.getByLabelText('Song list')
     await user.type(songList, 'Radiohead - Creep')
@@ -63,6 +79,7 @@ describe('App', () => {
   it('keeps the song list when returning to Manual Mode', async () => {
     const user = userEvent.setup()
     render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Open Spotify' }))
 
     const songList = screen.getByLabelText('Song list')
     await user.type(songList, 'Daft Punk - Get Lucky')
@@ -79,6 +96,7 @@ describe('App', () => {
   it('restores the song draft after the page is mounted again', async () => {
     const user = userEvent.setup()
     const first = render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Open Spotify' }))
 
     await user.type(screen.getByLabelText('Song list'), 'Radiohead - Creep')
     await user.click(screen.getByRole('radio', { name: 'AI Mode' }))
@@ -108,6 +126,7 @@ describe('App', () => {
       }),
     )
     render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Open Spotify' }))
 
     const songList = screen.getByLabelText('Song list')
     await user.type(songList, 'Daft Punk - Get Lucky')
@@ -118,5 +137,26 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /connect spotify/i })).toBeInTheDocument()
     expect(window.sessionStorage.getItem(SONG_DRAFT_STORAGE_KEY)).toContain('Daft Punk - Get Lucky')
     expect(window.sessionStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull()
+  })
+
+  it('opens YouTube and returns home without the Spotify form', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'Open YouTube' }))
+
+    expect(screen.getByRole('heading', { name: 'A playlist on your channel.' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'YouTube', current: 'page' })).toBeInTheDocument()
+    const connectYouTube = screen.getByRole('button', { name: 'Connect YouTube' })
+    if (isYouTubeConfigured(readYouTubeConfig())) {
+      expect(connectYouTube).toBeEnabled()
+    } else {
+      expect(connectYouTube).toBeDisabled()
+      expect(screen.getByText(/before connecting a YouTube account/i)).toBeInTheDocument()
+    }
+    expect(screen.getByLabelText('Song list')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Playlist Importer' }))
+
+    expect(screen.getByRole('heading', { name: 'One list. Two places to keep it.' })).toBeInTheDocument()
   })
 })

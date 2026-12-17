@@ -7,7 +7,7 @@ export function songComparisonKey(artist: string, title: string): string {
 export function withoutProblemEntries(entries: readonly SongEntry[]): SongEntry[] {
   const duplicates = duplicateEntryIds(entries)
   return entries.filter(
-    (entry) => entry.issue === null && entry.artist.trim().length > 0 && entry.title.trim().length > 0 && !duplicates.has(entry.id),
+    (entry) => entry.issue === null && !duplicates.has(entry.id) && (hasSongName(entry) || hasYoutubeVideo(entry)),
   )
 }
 
@@ -18,7 +18,7 @@ export function duplicateEntryIds(entries: readonly SongEntry[]): Set<string> {
     if (entry.issue) {
       continue
     }
-    const key = songComparisonKey(entry.artist, entry.title)
+    const key = comparisonKey(entry)
     if (!firstByKey.has(key)) {
       firstByKey.set(key, entry.id)
       continue
@@ -26,6 +26,21 @@ export function duplicateEntryIds(entries: readonly SongEntry[]): Set<string> {
     duplicates.add(entry.id)
   }
   return duplicates
+}
+
+function comparisonKey(entry: SongEntry): string {
+  if (hasYoutubeVideo(entry) && !hasSongName(entry)) {
+    return `youtube\u0000${entry.youtubeVideoId}`
+  }
+  return songComparisonKey(entry.artist, entry.title)
+}
+
+function hasSongName(entry: SongEntry): boolean {
+  return entry.artist.trim().length > 0 && entry.title.trim().length > 0
+}
+
+function hasYoutubeVideo(entry: SongEntry): boolean {
+  return typeof entry.youtubeVideoId === 'string' && entry.youtubeVideoId.length > 0
 }
 
 export function normalizeSongPart(value: string): string {

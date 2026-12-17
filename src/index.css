@@ -15,6 +15,7 @@
   --color-accent: #3ddc84;
   --color-accent-ink: #062216;
   --color-spot: #e2c07a;
+  --color-youtube: #ff4b4b;
 }
 
 @layer base {
@@ -26,11 +27,6 @@
     margin: 0;
     min-height: 100svh;
     background-color: var(--color-ink);
-    background-image: radial-gradient(
-      ellipse 72% 40% at 50% -12%,
-      rgb(61 220 132 / 0.08),
-      transparent 58%
-    );
     color: var(--color-text);
     font-family: var(--font-sans);
     font-synthesis: none;
@@ -42,6 +38,31 @@
     background: rgb(61 220 132 / 0.28);
     color: var(--color-text);
   }
+}
+
+@utility glow-home {
+  background-image:
+    radial-gradient(ellipse 42% 36% at 18% -8%, rgb(61 220 132 / 0.11), transparent 62%),
+    radial-gradient(ellipse 42% 36% at 84% -8%, rgb(255 75 75 / 0.1), transparent 62%);
+  background-repeat: no-repeat;
+}
+
+@utility glow-spotify {
+  background-image: radial-gradient(
+    ellipse 72% 40% at 50% -12%,
+    rgb(61 220 132 / 0.08),
+    transparent 58%
+  );
+  background-repeat: no-repeat;
+}
+
+@utility glow-youtube {
+  background-image: radial-gradient(
+    ellipse 72% 40% at 50% -12%,
+    rgb(255 75 75 / 0.1),
+    transparent 58%
+  );
+  background-repeat: no-repeat;
 }
 
 @media (prefers-reduced-motion: reduce) {

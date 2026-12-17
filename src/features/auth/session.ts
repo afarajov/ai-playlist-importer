@@ -142,7 +142,7 @@ export class SpotifySession {
       return Promise.resolve()
     }
     const search = this.location.search
-    this.location.replacePath('/')
+    this.location.replacePath('/spotify')
     this.callbackInFlight = this.finishCallback(search).finally(() => {
       this.callbackInFlight = null
     })

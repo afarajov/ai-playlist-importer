@@ -1,14 +1,10 @@
 import { createServer } from 'node:http'
 import OpenAI from 'openai'
-import { extractionRequest, normalizeSongText, readSongList } from './extract-songs.mjs'
+import { extractionRequest, normalizeSongText, readSongList, songsFromYoutubeOnly } from './extract-songs.mjs'
+import { requestYouTubeToken } from './youtube-token.mjs'
 
-const apiKey = process.env.OPENAI_API_KEY
-if (!apiKey || !apiKey.trim()) {
-  console.error('Missing OPENAI_API_KEY. Add it to server/.env and start with node --env-file=server/.env server/health.mjs')
-  process.exit(1)
-}
-
-const client = new OpenAI()
+const apiKey = process.env.OPENAI_API_KEY?.trim()
+const client = apiKey ? new OpenAI({ apiKey }) : null
 const port = 8787
 const maxBodyBytes = 1_000_000
 const modelTimeoutMs = 25_000
@@ -35,6 +31,11 @@ const server = createServer((request, response) => {
     return
   }
 
+  if (request.method === 'POST' && request.url === '/api/youtube/token') {
+    void handleYouTubeToken(request, response)
+    return
+  }
+
   sendJson(request, response, 404, { ok: false })
 })
 
@@ -42,6 +43,25 @@ function sendJson(request, response, statusCode, body) {
   applyCors(request, response)
   response.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' })
   response.end(JSON.stringify(body))
+}
+
+async function handleYouTubeToken(request, response) {
+  response.setHeader('Cache-Control', 'no-store')
+  if (request.headers.origin !== allowedOrigin || request.headers['content-type'] !== 'application/json') {
+    sendJson(request, response, 403, { error: 'invalid_request' })
+    return
+  }
+
+  let body
+  try {
+    body = await readJsonBody(request)
+  } catch (error) {
+    sendJson(request, response, errorCode(error)?.statusCode ?? 400, { error: 'invalid_request' })
+    return
+  }
+
+  const result = await requestYouTubeToken(body)
+  sendJson(request, response, result.status, result.body)
 }
 
 function applyCors(request, response) {
@@ -64,6 +84,17 @@ async function handleParseSongs(request, response) {
     return
   }
 
+  const directLinks = songsFromYoutubeOnly(text)
+  if (directLinks) {
+    sendJson(request, response, 200, { songs: directLinks })
+    return
+  }
+
+  if (!client) {
+    sendJson(request, response, 503, { ok: false, error: 'model_unavailable' })
+    return
+  }
+
   if (!takeRateSlot()) {
     sendJson(request, response, 429, { ok: false, error: 'rate_limited' })
     return
@@ -73,7 +104,7 @@ async function handleParseSongs(request, response) {
     const modelResponse = await client.responses.create(extractionRequest(text), {
       signal: AbortSignal.timeout(modelTimeoutMs),
     })
-    const songs = readModelSongs(modelResponse.output_text)
+    const songs = readModelSongs(modelResponse.output_text, text)
     sendJson(request, response, 200, { songs })
   } catch (error) {
     const known = errorCode(error)
@@ -85,12 +116,12 @@ async function handleParseSongs(request, response) {
   }
 }
 
-function readModelSongs(output) {
+function readModelSongs(output, sourceText) {
   if (typeof output !== 'string' || output.trim().length === 0) {
     throw Object.assign(new Error('invalid_model_response'), { code: 'invalid_model_response', statusCode: 502 })
   }
   try {
-    return readSongList(JSON.parse(output))
+    return readSongList(JSON.parse(output), sourceText)
   } catch (error) {
     if (errorCode(error)) {
       throw error
@@ -151,5 +182,5 @@ function redact(message) {
 }
 
 server.listen(port, '127.0.0.1', () => {
-  console.log(`AI server listening on http://127.0.0.1:${port}`)
+  console.log(`Local API server listening on http://127.0.0.1:${port}`)
 })
